@@ -81,7 +81,9 @@
         renderNow();
         gotFirstState();
       } else if (msg.type === "tick") {
+        const wasPaused = clock.paused;
         setClock(msg.t, msg.paused, msg.rate);
+        if (wasPaused !== clock.paused) markLive();
       } else if (msg.type === "error") {
         say(msg.message, { error: true });
       }
@@ -124,6 +126,7 @@
   }
 
   function renderNow() {
+    markLive();
     const ready = Boolean(S?.videoId) && !S.isLive;
     $("deck").hidden = !ready;
     $("empty").hidden = ready;
@@ -500,8 +503,23 @@
     const end = el("span", { className: "row-end" }, range, el("span", { className: "row-actions" }, rename, del));
 
     const li = el("li", { className: "row saved", title: [entry.title, entry.author, site].filter(Boolean).join(" · ") }, go, name, icon, end);
-    Object.assign(li.dataset, { id: loop.id, start: loop.start, end: loop.end });
+    Object.assign(li.dataset, { id: loop.id, video: entry.videoId, start: loop.start, end: loop.end });
     return li;
+  }
+
+  // Marks the saved loop that this tab is looping right now, if it is one of them.
+  function markLive() {
+    for (const row of document.querySelectorAll("#library-list .row.saved")) {
+      const live =
+        Boolean(S?.enabled) &&
+        row.dataset.video === S.videoId &&
+        same(Number(row.dataset.start), S.start) &&
+        same(Number(row.dataset.end), S.end);
+      row.classList.toggle("is-live", live);
+      row.classList.toggle("is-paused", live && clock.paused);
+      if (live) row.setAttribute("aria-current", "true");
+      else row.removeAttribute("aria-current");
+    }
   }
 
   function renderLibrary() {
@@ -530,9 +548,12 @@
           ? el("p", { className: "status", textContent: "No saved loops match that search." })
           : ""
     );
+    markLive();
   }
 
   // ---- Chrome around the two views ----------------------------------------
+
+  $("theme").addEventListener("click", () => YTLooperTheme.toggle());
 
   function show(next) {
     // The Library opens at the height the other view had, so the popup does not jump.

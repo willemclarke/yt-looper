@@ -23,24 +23,27 @@
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --a1: #2de2c0;
-    --a2: #3aa0ff;
-    --a3: #9a6bff;
-    --bg: #0a0e19;
-    --glow: rgba(58, 130, 255, 0.2);
-    --surface: #141a2b;
-    --sunken: #060912;
-    --ink: #eef2ff;
-    --muted: #8d98b5;
-    --line: rgba(160, 182, 255, 0.12);
-    --line-strong: rgba(160, 182, 255, 0.26);
-    --accent: #5fe3cb;
-    --accent-ink: #04121c;
-    --accent-soft: rgba(95, 227, 203, 0.12);
-    --danger: #ff7d93;
-  }
+/* theme.js sets data-theme: the system's, or the one chosen with the header button. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --a1: #2de2c0;
+  --a2: #3aa0ff;
+  --a3: #9a6bff;
+  --bg: #0a0e19;
+  --glow: rgba(58, 130, 255, 0.2);
+  --surface: #141a2b;
+  --sunken: #060912;
+  --ink: #eef2ff;
+  --muted: #8d98b5;
+  --line: rgba(160, 182, 255, 0.12);
+  --line-strong: rgba(160, 182, 255, 0.26);
+  --accent: #5fe3cb;
+  --accent-ink: #04121c;
+  --accent-soft: rgba(95, 227, 203, 0.12);
+  --danger: #ff7d93;
 }
 
 * {
@@ -48,6 +51,10 @@
 }
 [hidden] {
   display: none !important;
+}
+/* Painted on the page itself too, so no lighter edge shows around a dark popup. */
+html {
+  background: var(--bg);
 }
 body {
   width: 360px;
@@ -133,6 +140,40 @@ button:disabled {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.top-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.theme {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+}
+.theme:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+.theme svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Shows where the button takes you: a moon in light, a sun in dark. */
+[data-theme="dark"] .theme .moon,
+[data-theme="light"] .theme .sun {
+  display: none;
 }
 .count {
   margin-left: 2px;
@@ -388,10 +429,8 @@ main {
   background: var(--aurora) border-box;
   color: #04121c;
 }
-@media (prefers-color-scheme: light) {
-  .actions .primary.is-on {
-    color: #ffffff;
-  }
+[data-theme="light"] .actions .primary.is-on {
+  color: #ffffff;
 }
 .actions .primary:hover:not(:disabled) {
   filter: brightness(1.12);
@@ -563,6 +602,36 @@ main {
 .row.saved:hover .row-go.is-saved::before,
 .row-go.is-saved:hover::before {
   background: #ffffff;
+}
+/* The loop this tab is playing: its button fills with the aurora and shows moving bars. */
+.row.saved.is-live .row-go.is-saved {
+  border-color: transparent;
+  background: var(--aurora) border-box;
+}
+.row.saved.is-live .row-go.is-saved::before {
+  inset: 6px;
+  clip-path: none;
+  background:
+    linear-gradient(#fff, #fff) 0 100% / 2px var(--b1, 60%) no-repeat,
+    linear-gradient(#fff, #fff) 50% 100% / 2px var(--b2, 100%) no-repeat,
+    linear-gradient(#fff, #fff) 100% 100% / 2px var(--b3, 40%) no-repeat;
+}
+.row.saved.is-live .row-name:not(:focus) {
+  color: var(--accent);
+}
+@property --b1 { syntax: "<percentage>"; inherits: false; initial-value: 60%; }
+@property --b2 { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@property --b3 { syntax: "<percentage>"; inherits: false; initial-value: 40%; }
+@keyframes bars {
+  0% { --b1: 60%; --b2: 100%; --b3: 40%; }
+  33% { --b1: 100%; --b2: 45%; --b3: 80%; }
+  66% { --b1: 35%; --b2: 75%; --b3: 100%; }
+  100% { --b1: 60%; --b2: 100%; --b3: 40%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .row.saved.is-live:not(.is-paused) .row-go.is-saved::before {
+    animation: bars 0.9s ease-in-out infinite;
+  }
 }
 .row.saved .row-name {
   flex: 1 1 0;

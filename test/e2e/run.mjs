@@ -236,6 +236,14 @@ try {
   // The Library keeps the height the video view had, so the popup does not jump between tabs.
   assert.equal(await popup.evaluate(() => document.body.offsetHeight), tall);
   assert.equal(await name.evaluate((n) => n === document.activeElement), true);
+  // The loop this tab is playing is marked in the Library, and loses the mark when the loop stops.
+  const liveRow = popup.locator("#library-list .row.saved.is-live");
+  await liveRow.waitFor();
+  await worker.evaluate((id) => chrome.tabs.sendMessage(id, { cmd: "toggle" }), tabId);
+  await liveRow.waitFor({ state: "detached" });
+  await worker.evaluate((id) => chrome.tabs.sendMessage(id, { cmd: "toggle" }), tabId);
+  await liveRow.waitFor();
+  await popup.locator("body").screenshot({ path: out + "library-live.png" });
   await name.fill("The good bit");
   await name.press("Enter");
   await popup.click("#tab-now");
@@ -350,6 +358,28 @@ try {
   await libraryPopup.emulateMedia({ colorScheme: "light" });
   await libraryPopup.locator("body").screenshot({ path: out + "library-light.png" });
   await libraryPopup.emulateMedia({ colorScheme: "dark" });
+
+  // ---- Light and dark ----
+  // The popup follows the system until the header button is used; the choice then
+  // outlasts the popup, and choosing the system's own theme goes back to following it.
+  {
+    const themeIs = (p, want) =>
+      p.waitForFunction((w) => document.documentElement.dataset.theme === w, want, { timeout: 3000 });
+    await themeIs(libraryPopup, "dark");
+    await libraryPopup.click("#theme");
+    await themeIs(libraryPopup, "light");
+    const again = await openPopup(1, "dark");
+    await themeIs(again, "light");
+    await again.click("#theme");
+    await themeIs(again, "dark");
+    await again.emulateMedia({ colorScheme: "light" });
+    await themeIs(again, "light");
+    await again.close();
+    await libraryPopup.reload();
+    await libraryPopup.locator("#library-list .row").first().waitFor();
+  }
+  check("the light and dark button overrides the system and is remembered");
+
   const opened = context.waitForEvent("page");
   await libraryPopup.locator('#library-list .row[data-id="x"]').locator(".row-go").click();
   const newPage = await opened;
