@@ -1,0 +1,13 @@
+{
+  "name": "yt-looper",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/unit/*.test.js",
+    "test:e2e": "node test/e2e/run.mjs && node test/e2e/seamless.mjs",
+    "icons": "node scripts/build-icons.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}

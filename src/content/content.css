@@ -1,0 +1,63 @@
+/* The loop region, drawn on YouTube's own progress bar. */
+.ytlooper-region {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 45;
+  min-width: 4px;
+  box-sizing: border-box;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.22);
+  opacity: 0.6;
+}
+.ytlooper-region.is-on {
+  background: linear-gradient(90deg, rgba(45, 226, 192, 0.9), rgba(58, 160, 255, 0.9));
+  opacity: 1;
+}
+.ytlooper-region::before,
+.ytlooper-region::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 2px;
+  border-radius: 1px;
+  background: #fff;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
+}
+.ytlooper-region::before {
+  left: -1px;
+}
+.ytlooper-region::after {
+  right: -1px;
+}
+
+/* Short confirmation when a keyboard shortcut changes the loop. */
+.ytlooper-toast {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  z-index: 2147483000;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(15, 15, 15, 0.88);
+  color: #fff;
+  font: 500 14px/1.2 "YouTube Sans", Roboto, Arial, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.ytlooper-toast.is-fixed {
+  position: fixed;
+  top: 72px;
+}
+.ytlooper-toast.is-visible {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ytlooper-toast {
+    transition: none;
+  }
+}

@@ -1,11 +1,25 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Looper",
-  "version": "1.0",
-  "description": "Loop a YouTube video between custom start and end times.",
-  "permissions": ["scripting", "activeTab"],
-  "host_permissions": ["https://www.youtube.com/*"],
+  "name": "Looper for YouTube and SoundCloud",
+  "version": "3.0.0",
+  "description": "Loop the good part. Seamless A-B loops for any YouTube video or SoundCloud track, with saved loops and one-click tracks from long mixes.",
+  "minimum_chrome_version": "111",
+  "permissions": [
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://music.youtube.com/*",
+    "https://soundcloud.com/*"
+  ],
+  "icons": {
+    "16": "src/icons/icon16.png",
+    "48": "src/icons/icon48.png",
+    "128": "src/icons/icon128.png"
+  },
   "action": {
+    "default_title": "Looper",
     "default_popup": "src/popup/popup.html",
     "default_icon": {
       "16": "src/icons/icon16.png",
@@ -13,10 +27,81 @@
       "128": "src/icons/icon128.png"
     }
   },
+  "background": {
+    "service_worker": "src/background/background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://www.youtube.com/*"],
-      "js": ["src/content/content.js"]
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "src/content/bridge.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://soundcloud.com/*"
+      ],
+      "js": [
+        "src/content/seamless.js",
+        "src/content/bridge-soundcloud.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://music.youtube.com/*",
+        "https://soundcloud.com/*"
+      ],
+      "js": [
+        "src/lib/time.js",
+        "src/lib/tracks.js",
+        "src/content/seamless.js",
+        "src/content/content.js"
+      ],
+      "css": [
+        "src/content/content.css"
+      ],
+      "run_at": "document_idle"
     }
-  ]
+  ],
+  "commands": {
+    "set-start": {
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      },
+      "description": "Set loop start to the current time"
+    },
+    "set-end": {
+      "suggested_key": {
+        "default": "Alt+Shift+B"
+      },
+      "description": "Set loop end to the current time and start looping"
+    },
+    "toggle-loop": {
+      "suggested_key": {
+        "default": "Alt+Shift+L"
+      },
+      "description": "Turn the loop on or off"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/content/loop-worklet.js"
+      ],
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://music.youtube.com/*",
+        "https://soundcloud.com/*"
+      ]
+    }
+  ],
+  "short_name": "Looper"
 }

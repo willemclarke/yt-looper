@@ -3,42 +3,123 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>YouTube Looper</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>Looper</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div id="looper-container">
-      <h2>YouTube Looper</h2>
-      <form id="looper-form">
-        <label for="start-time">Start time (mm:ss):</label>
-        <input
-          type="text"
-          id="start-time"
-          name="start-time"
-          pattern="(\d{1,2}:)?\d{1,2}:\d{1,2}"
-          placeholder="e.g. 1:05:00 or 5:00"
-          required
-        />
-        <label for="end-time">End time (mm:ss):</label>
-        <input
-          type="text"
-          id="end-time"
-          name="end-time"
-          pattern="(\d{1,2}:)?\d{1,2}:\d{1,2}"
-          placeholder="e.g. 1:10:00 or 10:00"
-          required
-        />
-        <button type="submit">Loop</button>
-      </form>
-      <button
-        type="button"
-        id="release-btn"
-        style="margin-top: 8px; background: #888"
-      >
-        Release
-      </button>
-      <div id="status"></div>
-    </div>
+    <header class="top">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <defs>
+            <linearGradient id="aurora" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="var(--a1)" />
+              <stop offset="0.55" stop-color="var(--a2)" />
+              <stop offset="1" stop-color="var(--a3)" />
+            </linearGradient>
+          </defs>
+          <polyline points="17 1 21 5 17 9" />
+          <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+          <polyline points="7 23 3 19 7 15" />
+          <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+        </svg>
+        <span>Looper</span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="View">
+        <button type="button" role="tab" id="tab-now" aria-controls="view-now" aria-selected="true">This video</button>
+        <button type="button" role="tab" id="tab-library" aria-controls="view-library" aria-selected="false">
+          Library <span id="library-count" class="count" hidden></span>
+        </button>
+      </div>
+    </header>
+
+    <main id="view-now" role="tabpanel" aria-labelledby="tab-now">
+      <section id="empty" class="empty" hidden>
+        <h1 id="empty-title"></h1>
+        <p id="empty-text"></p>
+      </section>
+
+      <section id="deck" hidden>
+        <div class="meta">
+          <h1 id="title"></h1>
+          <p id="author"></p>
+        </div>
+
+        <div class="timeline">
+          <div id="track" class="tl-track">
+            <div id="region" class="tl-region" hidden></div>
+            <div id="playhead" class="tl-playhead"></div>
+            <button type="button" class="tl-handle" data-edge="start" aria-label="Loop start. Arrow keys move it by one second.">A</button>
+            <button type="button" class="tl-handle" data-edge="end" aria-label="Loop end. Arrow keys move it by one second.">B</button>
+          </div>
+          <div class="clock">
+            <button type="button" id="play" class="play" aria-label="Play or pause"></button>
+            <span id="now" class="time">0:00</span>
+            <span id="length" class="length"></span>
+            <span id="duration" class="time dim"></span>
+          </div>
+        </div>
+
+        <div class="points">
+          <div class="point" data-edge="start">
+            <label for="start"><b>A</b> Start</label>
+            <div class="field">
+              <input id="start" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0:00" />
+              <button type="button" class="nudge" data-step="-1" aria-label="Start one second earlier">−</button>
+              <button type="button" class="nudge" data-step="1" aria-label="Start one second later">+</button>
+            </div>
+            <button type="button" class="capture" data-cmd="setStart">Set to now</button>
+          </div>
+          <div class="point" data-edge="end">
+            <label for="end"><b>B</b> End</label>
+            <div class="field">
+              <input id="end" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" />
+              <button type="button" class="nudge" data-step="-1" aria-label="End one second earlier">−</button>
+              <button type="button" class="nudge" data-step="1" aria-label="End one second later">+</button>
+            </div>
+            <button type="button" class="capture" data-cmd="setEnd">Set to now</button>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" id="toggle" class="primary">Start loop</button>
+          <button type="button" id="save">Save</button>
+          <button type="button" id="clear">Clear</button>
+        </div>
+        <div class="seamless">
+          <label class="fade">
+            <span>Crossfade</span>
+            <input type="range" id="fade" min="0" max="5" step="0.25" />
+            <output id="fade-value" for="fade"></output>
+          </label>
+          <span id="seam-state" class="seam-state"></span>
+        </div>
+        <p id="status" class="status" role="status"></p>
+
+        <section id="tracks" class="list-section" hidden>
+          <h2>Tracklist <span id="tracks-count" class="count"></span></h2>
+          <ol id="tracks-list" class="rows scroll"></ol>
+        </section>
+      </section>
+    </main>
+
+    <main id="view-library" role="tabpanel" aria-labelledby="tab-library" hidden>
+      <input id="search" class="search" type="search" placeholder="Search saved loops" aria-label="Search saved loops" hidden />
+      <div id="library-list" class="library scroll"></div>
+      <section id="library-empty" class="empty" hidden>
+        <h1>No saved loops yet</h1>
+        <p>Mark a start and an end on a video, then press Save. Your loops are kept here, for every video.</p>
+      </section>
+      <p id="library-status" class="status" role="status"></p>
+    </main>
+
+    <footer class="shortcuts">
+      <span><kbd>[</kbd>set start</span>
+      <span><kbd>]</kbd>set end</span>
+      <span><kbd>\</kbd>loop on/off</span>
+    </footer>
+
+    <script src="../lib/time.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
