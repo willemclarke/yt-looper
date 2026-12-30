@@ -263,37 +263,14 @@ try {
   await popup.locator("body").screenshot({ path: out + "popup-light.png" });
   check("clicking a track loops that track");
 
-  // ---- Keyboard shortcut path (the command relay sends these same messages) ----
+  // ---- Turning the loop off and on ----
   await worker.evaluate((id) => chrome.tabs.sendMessage(id, { cmd: "toggle" }), tabId);
-  await page.waitForSelector(".ytlooper-toast.is-visible");
-  assert.equal(await page.textContent(".ytlooper-toast"), "Loop off");
   assert.equal((await pageState(tabId)).enabled, false);
   await popup.waitForSelector("#toggle:not(.is-on)");
   assert.equal(await worker.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId), "");
   await worker.evaluate((id) => chrome.tabs.sendMessage(id, { cmd: "toggle" }), tabId);
-  assert.equal(await page.textContent(".ytlooper-toast"), "Looping 0:40 – 1:20");
-  check("a shortcut toggles the loop, confirms on the page and updates the open popup");
-
-  // ---- Keys pressed on the page itself ----
-  await page.bringToFront();
-  await page.evaluate(() => (document.querySelector("video").currentTime = 50));
-  await page.keyboard.press("BracketLeft");
-  assert.equal(await page.textContent(".ytlooper-toast"), "Loop start 0:50");
-  await page.evaluate(() => (document.querySelector("video").currentTime = 56));
-  await page.keyboard.press("BracketRight");
-  s = await pageState(tabId);
-  assert.ok(s.start >= 50 && s.start < 51 && s.end >= 56 && s.end < 57 && s.enabled, JSON.stringify([s.start, s.end, s.enabled]));
-  await page.keyboard.press("Backslash");
-  assert.equal((await pageState(tabId)).enabled, false);
-  await page.evaluate(() => {
-    const box = document.body.appendChild(document.createElement("input"));
-    box.focus();
-  });
-  await page.keyboard.press("Backslash");
-  assert.equal((await pageState(tabId)).enabled, false, "typing in a text box does not trigger the keys");
-  await page.evaluate(() => document.querySelector("input").remove());
-  await worker.evaluate((id) => chrome.tabs.sendMessage(id, { cmd: "setLoop", start: 40, end: 80, enabled: true, quiet: true }), tabId);
-  check("the [ ] and \\ keys set the start, set the end and toggle the loop on the page");
+  await popup.waitForSelector("#toggle.is-on");
+  check("toggling the loop updates the badge and the open popup");
 
   // ---- Reload keeps the loop ----
   await page.reload();
@@ -332,7 +309,7 @@ try {
   assert.equal(await page.locator(".ytlooper-toast").count(), 1);
   // The audio route made by the first copy must still serve the new one.
   await worker.evaluate(async (id) => {
-    await chrome.tabs.sendMessage(id, { cmd: "setLoop", start: 40, end: 43, enabled: true, quiet: true });
+    await chrome.tabs.sendMessage(id, { cmd: "setLoop", start: 40, end: 43, enabled: true });
     await chrome.tabs.sendMessage(id, { cmd: "seek", time: 42 });
   }, tabId);
   await untilSeamless();
@@ -417,7 +394,7 @@ try {
   const emptyPopup = await openPopup(blankTab ?? 999999).catch(() => null);
   if (emptyPopup) {
     await emptyPopup.waitForSelector("#empty:not([hidden])");
-    assert.equal(await emptyPopup.textContent("#empty-title"), "Open YouTube or SoundCloud");
+    assert.equal(await emptyPopup.textContent("#empty-title"), "Open YouTube, SoundCloud or Bandcamp");
     await emptyPopup.locator("body").screenshot({ path: out + "empty-light.png" });
     check("away from YouTube the popup says where it works");
   }

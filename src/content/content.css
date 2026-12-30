@@ -1,4 +1,4 @@
-/* The loop region, drawn on YouTube's own progress bar. */
+/* The loop region, drawn on the site's own progress bar. */
 .ytlooper-region {
   position: absolute;
   top: 0;
@@ -31,8 +31,21 @@
 .ytlooper-region::after {
   right: -1px;
 }
+/* Bandcamp's bar is pale, and its thumb is wide enough to hide a short loop or
+   be hidden by a long one. Draw the loop over it, see-through, with dark edges. */
+.progbar_empty > .ytlooper-region {
+  background: rgba(0, 0, 0, 0.3);
+}
+.progbar_empty > .ytlooper-region.is-on {
+  background: linear-gradient(90deg, rgba(45, 226, 192, 0.6), rgba(58, 160, 255, 0.6));
+}
+.progbar_empty > .ytlooper-region::before,
+.progbar_empty > .ytlooper-region::after {
+  background: #333;
+  box-shadow: 0 0 2px rgba(255, 255, 255, 0.8);
+}
 
-/* Short confirmation when a keyboard shortcut changes the loop. */
+/* Short message when a loop picks up again by itself. */
 .ytlooper-toast {
   position: absolute;
   top: 12%;

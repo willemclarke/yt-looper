@@ -1,18 +1,30 @@
 {
   "manifest_version": 3,
-  "name": "Looper for YouTube and SoundCloud",
-  "version": "3.0.0",
-  "description": "Loop the good part. Seamless A-B loops for any YouTube video or SoundCloud track, with saved loops and one-click tracks from long mixes.",
+  "name": "Looper for YouTube, SoundCloud and Bandcamp",
+  "version": "3.1.0",
+  "description": "Loop the good part. Seamless A-B loops for any YouTube video, SoundCloud or Bandcamp track, with saved loops and one-click tracks from long mixes.",
   "minimum_chrome_version": "111",
   "permissions": [
     "storage",
-    "scripting"
+    "scripting",
+    "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": [
     "https://www.youtube.com/*",
     "https://music.youtube.com/*",
-    "https://soundcloud.com/*"
+    "https://soundcloud.com/*",
+    "https://*.bandcamp.com/*",
+    "https://*.bcbits.com/*"
   ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "bandcamp",
+        "enabled": true,
+        "path": "src/rules/bandcamp.json"
+      }
+    ]
+  },
   "icons": {
     "16": "src/icons/icon16.png",
     "48": "src/icons/icon48.png",
@@ -55,9 +67,20 @@
     },
     {
       "matches": [
+        "https://*.bandcamp.com/*"
+      ],
+      "js": [
+        "src/content/bridge-bandcamp.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
         "https://www.youtube.com/*",
         "https://music.youtube.com/*",
-        "https://soundcloud.com/*"
+        "https://soundcloud.com/*",
+        "https://*.bandcamp.com/*"
       ],
       "js": [
         "src/lib/time.js",
@@ -71,26 +94,6 @@
       "run_at": "document_idle"
     }
   ],
-  "commands": {
-    "set-start": {
-      "suggested_key": {
-        "default": "Alt+Shift+A"
-      },
-      "description": "Set loop start to the current time"
-    },
-    "set-end": {
-      "suggested_key": {
-        "default": "Alt+Shift+B"
-      },
-      "description": "Set loop end to the current time and start looping"
-    },
-    "toggle-loop": {
-      "suggested_key": {
-        "default": "Alt+Shift+L"
-      },
-      "description": "Turn the loop on or off"
-    }
-  },
   "web_accessible_resources": [
     {
       "resources": [
@@ -99,7 +102,8 @@
       "matches": [
         "https://www.youtube.com/*",
         "https://music.youtube.com/*",
-        "https://soundcloud.com/*"
+        "https://soundcloud.com/*",
+        "https://*.bandcamp.com/*"
       ]
     }
   ],

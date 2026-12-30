@@ -1,13 +1,19 @@
-// Service worker: relays keyboard shortcuts to the video tab, shows the badge,
-// opens saved loops, and puts the content script into tabs that were already
+// Service worker: shows the badge, opens saved loops, and puts the content script into tabs that were already
 // open when the extension was installed or reloaded.
 
 const SOUNDCLOUD = /^https:\/\/soundcloud\.com\//;
-const SUPPORTED = /^https:\/\/((www|music)\.youtube\.com|soundcloud\.com)\//;
+const BANDCAMP = /^https:\/\/([\w-]+\.)?bandcamp\.com\//;
+const SUPPORTED = /^https:\/\/((www|music)\.youtube\.com|soundcloud\.com|([\w-]+\.)?bandcamp\.com)\//;
 const WATCH_URLS = ["https://www.youtube.com/watch*", "https://music.youtube.com/watch*"];
 const CONTENT_FILES = ["src/lib/time.js", "src/lib/tracks.js", "src/content/seamless.js", "src/content/content.js"];
-const COMMANDS = { "set-start": "setStart", "set-end": "setEnd", "toggle-loop": "toggle" };
 const MAX_REMEMBERED_REGIONS = 300;
+
+// The scripts each site needs in the page's own world.
+function bridgeFiles(url) {
+  if (SOUNDCLOUD.test(url)) return ["src/content/seamless.js", "src/content/bridge-soundcloud.js"];
+  if (BANDCAMP.test(url)) return ["src/content/bridge-bandcamp.js"];
+  return ["src/content/bridge.js"];
+}
 
 async function ensureContentScript(tabId) {
   try {
@@ -21,9 +27,7 @@ async function ensureContentScript(tabId) {
   try {
     await chrome.scripting.executeScript({
       target: { tabId },
-      files: SOUNDCLOUD.test(tab.url)
-        ? ["src/content/seamless.js", "src/content/bridge-soundcloud.js"]
-        : ["src/content/bridge.js"],
+      files: bridgeFiles(tab.url),
       world: "MAIN",
     });
     await chrome.scripting.insertCSS({ target: { tabId }, files: ["src/content/content.css"] });
@@ -36,16 +40,25 @@ async function ensureContentScript(tabId) {
 
 // Finds the tab that is already playing this video or track, if there is one.
 async function findTab(videoId) {
-  if (!videoId.startsWith("sc:")) {
+  const site = /^(sc|bc):/.exec(videoId)?.[1];
+  if (!site) {
     const tabs = await chrome.tabs.query({ url: WATCH_URLS });
     return tabs.find((t) => new URL(t.url).searchParams.get("v") === videoId) ?? null;
   }
-  // SoundCloud keeps playing a track while the page shows something else, so ask each tab.
-  for (const tab of await chrome.tabs.query({ url: "https://soundcloud.com/*" })) {
+  // SoundCloud keeps playing a track while the page shows something else, and a
+  // Bandcamp album page plays all of its tracks, so ask each tab.
+  const url = site === "sc" ? "https://soundcloud.com/*" : "https://*.bandcamp.com/*";
+  for (const tab of await chrome.tabs.query({ url })) {
     const playing = await chrome.tabs.sendMessage(tab.id, { cmd: "getState" }).catch(() => null);
     if (playing?.videoId === videoId) return tab;
   }
   return null;
+}
+
+function urlOf(videoId, start) {
+  if (videoId.startsWith("sc:")) return `https://soundcloud.com${videoId.slice(3)}`;
+  if (videoId.startsWith("bc:")) return `https://${videoId.slice(3)}`;
+  return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&t=${Math.floor(start ?? 0)}s`;
 }
 
 // Opens a saved loop: in the tab that already has it when there is one,
@@ -53,17 +66,14 @@ async function findTab(videoId) {
 async function openLoop({ videoId, start, end }) {
   const tab = await findTab(videoId);
   if (tab && (await ensureContentScript(tab.id))) {
-    await chrome.tabs.sendMessage(tab.id, { cmd: "setLoop", start, end, enabled: true, quiet: true });
+    await chrome.tabs.sendMessage(tab.id, { cmd: "setLoop", start, end, enabled: true });
     await chrome.tabs.sendMessage(tab.id, { cmd: "seek", time: start ?? 0 });
     await chrome.tabs.update(tab.id, { active: true });
     await chrome.windows.update(tab.windowId, { focused: true });
     return true;
   }
   await chrome.storage.local.set({ pending: { videoId, start, end, ts: Date.now() } });
-  const url = videoId.startsWith("sc:")
-    ? `https://soundcloud.com${videoId.slice(3)}`
-    : `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&t=${Math.floor(start ?? 0)}s`;
-  await chrome.tabs.create({ url });
+  await chrome.tabs.create({ url: urlOf(videoId, start) });
   return true;
 }
 
@@ -76,14 +86,6 @@ async function pruneRegions() {
   const stale = regions.slice(MAX_REMEMBERED_REGIONS).map(([key]) => key);
   if (stale.length) await chrome.storage.local.remove(stale);
 }
-
-chrome.commands.onCommand.addListener(async (command, tab) => {
-  const cmd = COMMANDS[command];
-  if (!cmd || !tab?.id) return;
-  if (await ensureContentScript(tab.id)) {
-    chrome.tabs.sendMessage(tab.id, { cmd }).catch(() => {});
-  }
-});
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === "badge" && sender.tab) {

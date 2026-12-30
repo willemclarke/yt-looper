@@ -6,8 +6,8 @@
 // recording plays gaplessly, crossfading from the loop's end into its start,
 // and the player is seeked along for the picture.
 //
-// This file runs in the content script's world on YouTube, and in the page's
-// own world on SoundCloud (see bridge-soundcloud.js for why).
+// This file runs in the content script's world on YouTube and Bandcamp, and in
+// the page's own world on SoundCloud (see bridge-soundcloud.js for why).
 (() => {
   const HEADROOM_SECONDS = 1.5; // recording starts a little before the loop start is located
   const SHORT_FADE = 0.05; // below this the fade only hides the join; above it, it is heard as a fade
@@ -57,10 +57,14 @@
     // element is permanent for the page, so every check comes first.
     async function ownRoute(media) {
       const src = media.currentSrc || media.src || "";
-      // Audio from another origin goes silent when routed. Leave such players alone.
+      // Audio from another origin goes silent when routed, unless it was loaded
+      // with CORS (see bridge-bandcamp.js). Leave such players alone.
       if (!src.startsWith("blob:") && new URL(src, location.href).origin !== location.origin) {
-        setProblem("cross-origin audio");
-        return null;
+        if (media.crossOrigin == null) {
+          setProblem("cross-origin audio");
+          return null;
+        }
+        if (media.readyState === 0) return null; // CORS not proven to work yet: try again later
       }
       const ownCtx = (shared.ctx ??= new AudioContext());
       if (ownCtx.state !== "running") {

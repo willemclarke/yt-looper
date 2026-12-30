@@ -1,3 +1,4 @@
 node_modules/
 test/e2e/.out/
 .DS_Store
+_metadata/

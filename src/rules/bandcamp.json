@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [{ "header": "access-control-allow-origin", "operation": "set", "value": "*" }]
+    },
+    "condition": {
+      "initiatorDomains": ["bandcamp.com"],
+      "requestDomains": ["bcbits.com"],
+      "resourceTypes": ["media"]
+    }
+  }
+]

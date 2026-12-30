@@ -1,5 +1,5 @@
 // Looper content script: owns the loop for the video or track in this tab.
-// The popup and the keyboard shortcuts send commands here; this script keeps
+// The popup sends commands here; this script keeps
 // playback inside the region, draws it on the progress bar and remembers it.
 (() => {
   const { MIN_LOOP, round, clamp, formatTime, resolveLoop, parseTracks, createSeamless } = globalThis.YTLooper;
@@ -23,7 +23,8 @@
   const SEAMLESS_HOLD = 0.25; // how far past the end of the crossfade the player may run before the fallback
   const MIN_FADE = 0.012; // the shortest crossfade: enough to hide the join, too short to hear
 
-  // `videoId` identifies what is playing: a YouTube video id, or "sc:/artist/track".
+  // `videoId` identifies what is playing: a YouTube video id,
+  // "sc:/artist/track" or "bc:artist.bandcamp.com/track/name".
   const state = blankState(null);
   const ports = new Set();
   const prefs = { fade: 1 }; // fade: crossfade length in seconds
@@ -125,7 +126,64 @@
     };
   }
 
-  const SITE = location.hostname.endsWith("soundcloud.com") ? soundcloud() : youtube();
+  function bandcamp() {
+    // The page carries the details of every track it can play, as JSON. The
+    // stream's address says which of them is playing.
+    let tralbum = null;
+    const details = () => {
+      if (!tralbum) {
+        try {
+          tralbum = JSON.parse(document.querySelector("[data-tralbum]").dataset.tralbum);
+        } catch {
+          return null; // not a track or album page
+        }
+      }
+      return tralbum;
+    };
+    const trackId = (el) => Number(/\/stream\/[^/]+\/[^/]+\/(\d+)|[?&]track_id=(\d+)/.exec(el?.src ?? "")?.slice(1).find(Boolean)) || null;
+    const media = () => [...document.querySelectorAll("audio")].find(trackId) ?? null;
+    const track = () => {
+      const playing = trackId(media());
+      return (playing && details()?.trackinfo?.find((t) => t.track_id === playing)) || null;
+    };
+    // The track's own page, so that a loop is the same loop on the album page.
+    // A few album tracks have no page; those are told apart by number.
+    const id = () => {
+      const t = track();
+      if (!t) return null;
+      const page = t.title_link ? new URL(t.title_link, location.origin) : null;
+      return page ? `bc:${page.host}${page.pathname}` : `bc:${location.host}${location.pathname}#${t.track_id}`;
+    };
+    return {
+      name: "bandcamp",
+      media,
+      id,
+      adShowing: () => false,
+      bar: () => document.querySelector(".inline_player .progbar_empty"),
+      toastHost: () => document.body,
+      meta: async () => {
+        const t = track();
+        return {
+          videoId: id(),
+          title: t?.title ?? "",
+          author: t?.artist || details()?.artist || "",
+          duration: t?.duration,
+          isLive: false,
+          description: "",
+        };
+      },
+      listen(onMedia) {
+        for (const type of MEDIA_EVENTS) document.addEventListener(type, onMedia, { capture: true, signal });
+      },
+    };
+  }
+
+  function currentSite() {
+    if (location.hostname.endsWith("soundcloud.com")) return soundcloud();
+    if (location.hostname.endsWith("bandcamp.com")) return bandcamp();
+    return youtube();
+  }
+  const SITE = currentSite();
 
   // ---- Loop engine ---------------------------------------------------------
 
@@ -230,13 +288,12 @@
 
   // ---- State changes -------------------------------------------------------
 
-  function apply(patch, message) {
+  function apply(patch) {
     Object.assign(state, patch);
     if (state.enabled && !region()) state.enabled = false;
     persist();
     render();
     push();
-    if (message) toast(message);
     enforce();
   }
 
@@ -265,15 +322,10 @@
     if (msg.cmd === "getState") return snapshot();
 
     const v = SITE.media();
-    const say = (text) => (msg.quiet ? undefined : text);
-    const fail = (error, text) => {
-      if (!msg.quiet) toast(text);
-      return { error, message: text };
-    };
     if (!state.videoId || !v) return { error: "no-video", message: "Nothing is playing on this page." };
-    if (state.isLive) return fail("live", "Live streams can't be looped");
+    if (state.isLive) return { error: "live", message: "Live streams can't be looped" };
     if (SITE.adShowing() && msg.time == null && (msg.cmd === "setStart" || msg.cmd === "setEnd")) {
-      return fail("ad", "Wait for the ad to finish");
+      return { error: "ad", message: "Wait for the ad to finish" };
     }
 
     const now = round(v.currentTime);
@@ -282,38 +334,35 @@
         const start = msg.time ?? now;
         // A start at or past the end begins a new loop: the old end no longer applies.
         const end = state.end != null && start > state.end - MIN_LOOP ? null : state.end;
-        apply({ start, end }, say(`Loop start ${formatTime(start)}`));
+        apply({ start, end });
         break;
       }
       case "setEnd": {
         const end = msg.time ?? now;
         const start = state.start ?? 0;
         if (end < start + MIN_LOOP) {
-          return fail("order", `End must be after ${formatTime(start)}`);
+          return { error: "order", message: `End must be after ${formatTime(start)}` };
         }
         // Marking the end from playback is the moment the loop is complete, so start it.
         const enabled = msg.time == null ? true : state.enabled;
-        apply({ end, enabled }, say(`Looping ${rangeText({ start, end })}`));
+        apply({ end, enabled });
         break;
       }
       case "setLoop": {
         const next = resolveLoop(msg, state.duration);
         const empty = msg.start == null && msg.end == null;
-        if (!empty && !next) return fail("order", "Start must be before end");
-        apply(
-          { start: msg.start ?? null, end: msg.end ?? null, enabled: msg.enabled ?? state.enabled },
-          say(next ? `Looping ${rangeText(next)}` : "Loop cleared")
-        );
+        if (!empty && !next) return { error: "order", message: "Start must be before end" };
+        apply({ start: msg.start ?? null, end: msg.end ?? null, enabled: msg.enabled ?? state.enabled });
         break;
       }
       case "toggle": {
         const r = region();
-        if (!r) return fail("empty", "Set a loop start or end first");
-        apply({ enabled: !state.enabled }, say(state.enabled ? "Loop off" : `Looping ${rangeText(r)}`));
+        if (!r) return { error: "empty", message: "Set a loop start or end first" };
+        apply({ enabled: !state.enabled });
         break;
       }
       case "clear":
-        apply({ start: null, end: null, enabled: false }, say("Loop cleared"));
+        apply({ start: null, end: null, enabled: false });
         break;
       case "seek":
         v.currentTime = clamp(msg.time, 0, state.duration || msg.time);
@@ -326,24 +375,6 @@
         return { error: "unknown" };
     }
     return snapshot();
-  }
-
-  // ---- Keys on the page ----------------------------------------------------
-  // [ sets the start, ] sets the end, \ turns the loop on or off. These are read
-  // by key position, so they sit in the same place on every keyboard layout.
-
-  const KEYS = { BracketLeft: "setStart", BracketRight: "setEnd", Backslash: "toggle" };
-
-  function onKey(e) {
-    const cmd = KEYS[e.code];
-    if (!cmd || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || !state.videoId) return;
-    const target = e.composedPath()[0];
-    const typing =
-      target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-    if (typing) return;
-    e.preventDefault();
-    e.stopPropagation();
-    handle({ cmd });
   }
 
   // ---- Talking to the popup ------------------------------------------------
@@ -380,7 +411,7 @@
     ports.add(port);
     port.onDisconnect.addListener(() => ports.delete(port));
     port.onMessage.addListener((msg) => {
-      const result = handle({ ...msg, quiet: true });
+      const result = handle(msg);
       if (result?.error) port.postMessage({ type: "error", ...result });
     });
     port.postMessage({ type: "state", state: snapshot() });
@@ -399,7 +430,7 @@
 
   // ---- Following what is playing -------------------------------------------
 
-  // Both sites change video or track without loading a new page, so what is
+  // The sites change video or track without loading a new page, so what is
   // playing in this tab can change at any time. Every loop belongs to one id.
   async function sync() {
     if (!alive()) return destroy();
@@ -590,7 +621,6 @@
   }
 
   document.addEventListener(TAKEOVER, destroy, { signal });
-  document.addEventListener("keydown", onKey, { capture: true, signal });
   chrome.runtime.onMessage.addListener(onMessage);
   chrome.runtime.onConnect.addListener(onConnect);
   chrome.storage.onChanged.addListener(onStorageChanged);

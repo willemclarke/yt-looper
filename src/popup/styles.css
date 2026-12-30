@@ -777,33 +777,6 @@ main {
   color: var(--muted);
 }
 
-/* ---- Shortcuts ---- */
-.shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  padding: 9px 14px 11px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 11px;
-}
-.shortcuts kbd {
-  margin-right: 4px;
-  padding: 1px 4px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  color: var(--ink);
-  font: 500 10px var(--mono);
-}
-.shortcuts button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: inherit;
-  text-decoration: underline;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .tabs button,
   .actions button,

@@ -3,8 +3,9 @@
 // sends commands and draws the state it is sent back.
 (() => {
   const { clamp, parseTime, formatTime: fmt, resolveLoop } = globalThis.YTLooper;
-  const SUPPORTED = /^https:\/\/((www|music)\.youtube\.com|soundcloud\.com)\//;
+  const SUPPORTED = /^https:\/\/((www|music)\.youtube\.com|soundcloud\.com|([\w-]+\.)?bandcamp\.com)\//;
   const SOUNDCLOUD = /^https:\/\/soundcloud\.com\//;
+  const BANDCAMP = /^https:\/\/([\w-]+\.)?bandcamp\.com\//;
   const EDGES = ["start", "end"];
 
   const $ = (id) => document.getElementById(id);
@@ -19,8 +20,9 @@
   let tabId = null;
   let port = null;
   let S = null; // last state from the content script
-  let onSite = false; // the tab is on YouTube or SoundCloud
+  let onSite = false; // the tab is on a site Looper works on
   let onSoundCloud = false;
+  let onBandcamp = false;
   let unreachable = false;
   let reconnects = 0;
   let view = "now";
@@ -60,6 +62,7 @@
     tabId = tab?.id ?? null;
     onSite = SUPPORTED.test(tab?.url ?? "");
     onSoundCloud = SOUNDCLOUD.test(tab?.url ?? "");
+    onBandcamp = BANDCAMP.test(tab?.url ?? "");
 
     if (onSite) {
       if (await chrome.runtime.sendMessage({ type: "ensure", tabId })) connect();
@@ -114,13 +117,16 @@
       return ["Live streams can't be looped", "Looper needs a video with a fixed length. It works once the stream is published as a video."];
     }
     if (!onSite) {
-      return ["Open YouTube or SoundCloud", "Looper works on any YouTube video and any SoundCloud track. Loops you save are in your Library."];
+      return ["Open YouTube, SoundCloud or Bandcamp", "Looper works on any YouTube video and any SoundCloud or Bandcamp track. Loops you save are in your Library."];
     }
     if (unreachable) {
       return ["Reload this tab", "Looper couldn't reach this page. Reload it, then open Looper again."];
     }
     if (onSoundCloud) {
       return ["Press play on a track", "Looper picks a track up when it starts. If one is already playing, pause it and play it again."];
+    }
+    if (onBandcamp) {
+      return ["Press play on a track", "Open a track or album page and press play. Looper picks the track up when it starts."];
     }
     return ["Pick a video", "Start playing a video and Looper is ready."];
   }
@@ -457,6 +463,8 @@
       '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="22" height="14" rx="4.5" fill="#ff0033"/><path d="M10 8.8l5.4 3.2-5.4 3.2z" fill="#fff"/></svg>',
     SoundCloud:
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff5500" d="M1 17v-3.5h1.4V17zm2.6 0v-5.5H5V17zm2.6 0V9.5h1.4V17zm2.6 0V8c.9-.6 2-.9 3.2-.9 2.9 0 5.300 2.100 5.700 4.900.3-.1.700-.200 1.100-.200 1.800 0 3.200 1.200 3.200 2.600S21.600 17 19.800 17z"/></svg>',
+    Bandcamp:
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1da0c3" d="M7.6 6H23l-6.600 12H1z"/></svg>',
   };
 
   // One saved loop: play, name (edits in place, and wraps instead of being cut short),
@@ -484,7 +492,7 @@
       }
     });
 
-    const site = entry.videoId.startsWith("sc:") ? "SoundCloud" : "YouTube";
+    const site = { sc: "SoundCloud", bc: "Bandcamp" }[entry.videoId.split(":")[0]] ?? "YouTube";
     const icon = el("span", { className: "row-site", title: site, innerHTML: SITE_ICON[site] });
     icon.setAttribute("role", "img");
     icon.setAttribute("aria-label", site);
@@ -559,7 +567,7 @@
     // The Library opens at the height the other view had, so the popup does not jump.
     const now = $("view-now");
     if (next === "library" && !now.hidden && !$("deck").hidden) {
-      $("view-library").style.height = `${now.offsetHeight}px`;
+      $("view-library").style.height = `${now.getBoundingClientRect().height}px`;
       $("view-library").classList.add("is-sized");
     }
     view = next;

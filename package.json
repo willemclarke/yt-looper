@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/unit/*.test.js",
-    "test:e2e": "node test/e2e/run.mjs && node test/e2e/seamless.mjs",
+    "test:e2e": "node test/e2e/run.mjs && node test/e2e/seamless.mjs && node test/e2e/bandcamp.mjs",
     "icons": "node scripts/build-icons.mjs"
   },
   "devDependencies": {
